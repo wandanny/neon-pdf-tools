@@ -1,0 +1,25 @@
+[package]
+name = "neon-pdf-tools"
+version = "0.3.0"
+edition = "2021"
+description = "Local PDF toolkit with Split, Extract, Merge, Rotate, Compress and Protect"
+license = "MIT"
+
+[dependencies]
+lopdf = "0.47"
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "accesskit", "clipboard"] }
+rfd = "0.18"
+rand = "0.10"
+clap = { version = "4", features = ["derive"] }
+
+[lib]
+name = "neon_pdf_tools"
+path = "src/lib.rs"
+
+[[bin]]
+name = "neon-pdf-tools"
+path = "src/main.rs"
+
+[[bin]]
+name = "neon-pdf-tools-cli"
+path = "src/bin/cli.rs"
