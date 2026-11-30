@@ -1,9 +1,15 @@
 use clap::{Parser, Subcommand};
-use neon_pdf_tools::{compress, decrypt, extract, inspect_pdf, merge, protect, ranges, rotate, split};
+use neon_pdf_tools::{
+    compress, decrypt, extract, inspect_pdf, merge, protect, ranges, rotate, split,
+};
 use std::path::PathBuf;
 
 #[derive(Parser)]
-#[command(name = "neon-pdf-tools", version, about = "Local PDF toolkit. No uploads, no accounts.")]
+#[command(
+    name = "neon-pdf-tools",
+    version,
+    about = "Local PDF toolkit. No uploads, no accounts."
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -82,9 +88,14 @@ fn run() -> Result<(), String> {
                 println!("{}", file.display());
             }
         }
-        Command::Extract { input, pages, password } => {
+        Command::Extract {
+            input,
+            pages,
+            password,
+        } => {
             let count = inspect_pdf(&input, password.as_deref())?.pages;
-            let selected = ranges::parse_ranges(&pages, count).map_err(|error| error.to_string())?;
+            let selected =
+                ranges::parse_ranges(&pages, count).map_err(|error| error.to_string())?;
             let output = extract(&input, &selected, password.as_deref())?;
             println!("{}", output.display());
         }
@@ -102,12 +113,18 @@ fn run() -> Result<(), String> {
                 None => println!("{}", result.display()),
             }
         }
-        Command::Rotate { input, pages, angle, password } => {
+        Command::Rotate {
+            input,
+            pages,
+            angle,
+            password,
+        } => {
             if !matches!(angle, 0 | 90 | 180 | 270) {
                 return Err("Rotation must be 0, 90, 180 or 270 degrees".to_owned());
             }
             let count = inspect_pdf(&input, password.as_deref())?.pages;
-            let selected = ranges::parse_ranges(&pages, count).map_err(|error| error.to_string())?;
+            let selected =
+                ranges::parse_ranges(&pages, count).map_err(|error| error.to_string())?;
             let output = rotate(&input, &selected, angle, password.as_deref())?;
             println!("{}", output.display());
         }

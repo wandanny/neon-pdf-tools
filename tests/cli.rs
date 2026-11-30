@@ -1,4 +1,4 @@
-use lopdf::{Document, Object, dictionary};
+use lopdf::{dictionary, Document, Object};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -61,7 +61,11 @@ fn split_writes_one_file_per_page() {
     make_pdf(&input, 3);
 
     let output = cli(&["split", input.to_str().unwrap()]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     for page in 1..=3 {
         let file = dir.join(format!("sample_page_{page}.pdf"));
@@ -77,7 +81,11 @@ fn extract_writes_selected_pages_into_one_pdf() {
     make_pdf(&input, 5);
 
     let output = cli(&["extract", input.to_str().unwrap(), "--pages", "1-2,5"]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     let file = dir.join("sample_pages_1-2,5.pdf");
     assert_eq!(page_count(&file), 3);
@@ -92,7 +100,11 @@ fn merge_concatenates_in_argument_order() {
     make_pdf(&second, 3);
 
     let output = cli(&["merge", first.to_str().unwrap(), second.to_str().unwrap()]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     assert_eq!(page_count(&dir.join("a_merged.pdf")), 5);
 }
@@ -111,7 +123,11 @@ fn rotate_sets_absolute_angle_on_selected_pages() {
         "--angle",
         "90",
     ]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     let document = Document::load(dir.join("sample_rotated.pdf")).unwrap();
     let pages: Vec<_> = document.get_pages().into_values().collect();
@@ -126,15 +142,37 @@ fn protect_and_decrypt_round_trip() {
     make_pdf(&input, 2);
 
     let protected = cli(&["protect", input.to_str().unwrap(), "--password", "hunter2"]);
-    assert!(protected.status.success(), "{}", String::from_utf8_lossy(&protected.stderr));
+    assert!(
+        protected.status.success(),
+        "{}",
+        String::from_utf8_lossy(&protected.stderr)
+    );
     let protected_file = dir.join("sample_protected.pdf");
     assert!(Document::load(&protected_file).unwrap().is_encrypted());
 
-    let split = cli(&["split", protected_file.to_str().unwrap(), "--password", "hunter2"]);
-    assert!(split.status.success(), "{}", String::from_utf8_lossy(&split.stderr));
+    let split = cli(&[
+        "split",
+        protected_file.to_str().unwrap(),
+        "--password",
+        "hunter2",
+    ]);
+    assert!(
+        split.status.success(),
+        "{}",
+        String::from_utf8_lossy(&split.stderr)
+    );
 
-    let decrypted = cli(&["decrypt", protected_file.to_str().unwrap(), "--password", "hunter2"]);
-    assert!(decrypted.status.success(), "{}", String::from_utf8_lossy(&decrypted.stderr));
+    let decrypted = cli(&[
+        "decrypt",
+        protected_file.to_str().unwrap(),
+        "--password",
+        "hunter2",
+    ]);
+    assert!(
+        decrypted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&decrypted.stderr)
+    );
     let plain = dir.join("sample_protected_decrypted.pdf");
     assert!(!Document::load(&plain).unwrap().is_encrypted());
     assert_eq!(page_count(&plain), 2);
@@ -147,7 +185,11 @@ fn compress_keeps_pages() {
     make_pdf(&input, 2);
 
     let output = cli(&["compress", input.to_str().unwrap()]);
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     assert_eq!(page_count(&dir.join("sample_compressed.pdf")), 2);
 }

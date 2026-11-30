@@ -9,7 +9,11 @@ pub struct PageRangeError {
 
 impl fmt::Display for PageRangeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid range '{}': {}", self.segment, self.reason)
+        write!(
+            formatter,
+            "invalid range '{}': {}",
+            self.segment, self.reason
+        )
     }
 }
 
@@ -120,7 +124,10 @@ mod tests {
     fn parses_ranges_and_deduplicates() {
         assert_eq!(parse_ranges("1-3,5,7-", 8).unwrap(), vec![1, 2, 3, 5, 7, 8]);
         assert_eq!(parse_ranges("-3, 3", 5).unwrap(), vec![1, 2, 3]);
-        assert_eq!(parse_ranges("all", 4).unwrap_err().reason.contains("not a page"), true);
+        assert!(parse_ranges("all", 4)
+            .unwrap_err()
+            .reason
+            .contains("not a page"));
     }
 
     #[test]

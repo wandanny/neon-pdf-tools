@@ -90,11 +90,7 @@ pub fn split(
     Ok(outputs)
 }
 
-pub fn extract(
-    input: &Path,
-    pages: &[u32],
-    password: Option<&str>,
-) -> Result<PathBuf, String> {
+pub fn extract(input: &Path, pages: &[u32], password: Option<&str>) -> Result<PathBuf, String> {
     let mut document = load(input, password)?;
     let page_count = document.get_pages().len() as u32;
     if pages.is_empty() {
@@ -291,10 +287,7 @@ fn merge_documents(documents: Vec<Document>) -> Result<Document, String> {
         .insert(pages_id, Object::Dictionary(pages_dictionary));
 
     for (id, object) in &collected_pages {
-        let mut dictionary = object
-            .as_dict()
-            .map_err(|error| error.to_string())?
-            .clone();
+        let mut dictionary = object.as_dict().map_err(|error| error.to_string())?.clone();
         dictionary.set("Parent", pages_id);
         result.objects.insert(*id, Object::Dictionary(dictionary));
     }
@@ -326,12 +319,11 @@ fn materialize_page_attributes(
         .clone();
     let media_box = inherited_attribute(document, page_id, b"MediaBox")?
         .ok_or_else(|| "Page has no MediaBox".to_owned())?;
-    let crop_box = inherited_attribute(document, page_id, b"CropBox")?
-        .unwrap_or_else(|| media_box.clone());
+    let crop_box =
+        inherited_attribute(document, page_id, b"CropBox")?.unwrap_or_else(|| media_box.clone());
     let resources = inherited_attribute(document, page_id, b"Resources")?
         .unwrap_or_else(|| Object::Dictionary(Dictionary::new()));
-    let rotation = inherited_attribute(document, page_id, b"Rotate")?
-        .unwrap_or(Object::Integer(0));
+    let rotation = inherited_attribute(document, page_id, b"Rotate")?.unwrap_or(Object::Integer(0));
     page.set("MediaBox", media_box);
     page.set("CropBox", crop_box);
     page.set("Resources", resources);
@@ -363,9 +355,7 @@ fn inherited_attribute(
         match node.get(b"Parent") {
             Err(_) | Ok(Object::Null) => return Ok(None),
             Ok(parent) => {
-                current = parent
-                    .as_reference()
-                    .map_err(|error| error.to_string())?;
+                current = parent.as_reference().map_err(|error| error.to_string())?;
             }
         }
     }

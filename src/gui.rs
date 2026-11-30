@@ -1,4 +1,4 @@
-//! Neon PDF Tools — local PDF toolkit UI.
+//! Neon PDF Tools, a local PDF toolkit UI.
 //!
 //! The sunset lives in the header only. The working area is a dense dark
 //! workspace with a single interactive accent (cyan); pink is reserved for the
@@ -8,7 +8,7 @@ use eframe::egui;
 use eframe::egui::{
     pos2, vec2, Align2, Color32, CornerRadius, FontData, FontFamily, FontId, FontInsert,
     FontPriority, Frame, InsertFontFamily, Margin, Rect, RichText, ScrollArea, Stroke, TextEdit,
-    Theme, TextStyle,
+    TextStyle, Theme,
 };
 use eframe::App;
 use neon_pdf_tools::{
@@ -17,6 +17,8 @@ use neon_pdf_tools::{
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc::{self, Receiver};
+
+type JobOutcome = Result<(Vec<PathBuf>, Option<(u64, u64)>), String>;
 
 const CYAN: Color32 = Color32::from_rgb(0x3F, 0xE0, 0xD5);
 const CYAN_DIM: Color32 = Color32::from_rgb(0x2A, 0x8F, 0x8C);
@@ -60,10 +62,7 @@ pub fn install_style(ctx: &egui::Context) {
             }],
         ));
     };
-    insert(
-        "Orbitron",
-        include_bytes!("../assets/fonts/Orbitron.ttf"),
-    );
+    insert("Orbitron", include_bytes!("../assets/fonts/Orbitron.ttf"));
     insert(
         "Rajdhani",
         include_bytes!("../assets/fonts/Rajdhani-Regular.ttf"),
@@ -82,24 +81,21 @@ pub fn install_style(ctx: &egui::Context) {
     );
 
     let mut style = (*ctx.style_of(Theme::Dark)).clone();
-    style.text_styles.insert(
-        TextStyle::Heading,
-        FontId::new(25.0, orbitron()),
-    );
+    style
+        .text_styles
+        .insert(TextStyle::Heading, FontId::new(25.0, orbitron()));
     style
         .text_styles
         .insert(TextStyle::Body, FontId::new(15.5, rajdhani()));
-    style.text_styles.insert(
-        TextStyle::Button,
-        FontId::new(14.5, rajdhani_semi()),
-    );
+    style
+        .text_styles
+        .insert(TextStyle::Button, FontId::new(14.5, rajdhani_semi()));
     style
         .text_styles
         .insert(TextStyle::Small, FontId::new(12.5, rajdhani()));
-    style.text_styles.insert(
-        TextStyle::Monospace,
-        FontId::new(13.0, mono()),
-    );
+    style
+        .text_styles
+        .insert(TextStyle::Monospace, FontId::new(13.0, mono()));
     style.spacing.item_spacing = vec2(8.0, 7.0);
     style.spacing.button_padding = vec2(12.0, 6.0);
     ctx.set_style_of(Theme::Dark, style);
@@ -465,20 +461,22 @@ impl PdfApp {
         let progress_tx = tx.clone();
         let inputs = state.inputs.clone();
         std::thread::spawn(move || {
-            let outcome: Result<(Vec<PathBuf>, Option<(u64, u64)>), String> = match task {
+            let outcome: JobOutcome = match task {
                 Task::Split => split(&input, password.as_deref(), |done, total| {
                     let _ = progress_tx.send(JobEvent::Progress(done, total));
                 })
                 .map(|files| (files, None)),
-                Task::Extract => extract(&input, &pages, password.as_deref())
-                    .map(|file| (vec![file], None)),
+                Task::Extract => {
+                    extract(&input, &pages, password.as_deref()).map(|file| (vec![file], None))
+                }
                 Task::Merge => merge(&inputs).map(|file| (vec![file], None)),
                 Task::Rotate => rotate(&input, &pages, state.angle, password.as_deref())
                     .map(|file| (vec![file], None)),
                 Task::Compress => compress(&input, password.as_deref())
                     .map(|(file, before, after)| (vec![file], Some((before, after)))),
-                Task::Protect => protect(&input, state.password.trim())
-                    .map(|file| (vec![file], None)),
+                Task::Protect => {
+                    protect(&input, state.password.trim()).map(|file| (vec![file], None))
+                }
             };
             let event = match outcome {
                 Ok((outputs, bytes)) => JobEvent::Finished(outputs, bytes),
@@ -789,35 +787,37 @@ impl App for PdfApp {
         let viewport = ctx.viewport_rect();
         let header_height = (viewport.height() * 0.22).clamp(140.0, 180.0);
 
-        egui::CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
-            let area = ui.available_rect_before_wrap();
-            ui.painter()
-                .rect_filled(area, 0.0, Color32::from_rgb(0x0C, 0x07, 0x1B));
-            self.paint_backdrop(ui.painter(), area, header_height);
-            ui.allocate_space(vec2(ui.available_width(), header_height));
+        egui::CentralPanel::default()
+            .frame(Frame::NONE)
+            .show(ui, |ui| {
+                let area = ui.available_rect_before_wrap();
+                ui.painter()
+                    .rect_filled(area, 0.0, Color32::from_rgb(0x0C, 0x07, 0x1B));
+                self.paint_backdrop(ui.painter(), area, header_height);
+                ui.allocate_space(vec2(ui.available_width(), header_height));
 
-            let checkbox_rect = Rect::from_min_size(
-                pos2(area.right() - 174.0, area.top() + 24.0),
-                vec2(158.0, 20.0),
-            );
-            ui.place(
-                checkbox_rect,
-                egui::Checkbox::new(
-                    &mut self.reduce_motion,
-                    RichText::new("Reduce motion").size(12.0).color(MUTED),
-                ),
-            );
-            ui.add_space(4.0);
+                let checkbox_rect = Rect::from_min_size(
+                    pos2(area.right() - 174.0, area.top() + 24.0),
+                    vec2(158.0, 20.0),
+                );
+                ui.place(
+                    checkbox_rect,
+                    egui::Checkbox::new(
+                        &mut self.reduce_motion,
+                        RichText::new("Reduce motion").size(12.0).color(MUTED),
+                    ),
+                );
+                ui.add_space(4.0);
 
-            ScrollArea::vertical().show(ui, |ui| {
-                Frame::new()
-                    .inner_margin(Margin::symmetric(20, 18))
-                    .show(ui, |ui| match self.screen {
-                        Screen::Home => self.home_ui(ui),
-                        Screen::Task(task) => self.task_ui(ui, task),
-                    });
+                ScrollArea::vertical().show(ui, |ui| {
+                    Frame::new()
+                        .inner_margin(Margin::symmetric(20, 18))
+                        .show(ui, |ui| match self.screen {
+                            Screen::Home => self.home_ui(ui),
+                            Screen::Task(task) => self.task_ui(ui, task),
+                        });
+                });
             });
-        });
     }
 }
 
@@ -846,11 +846,7 @@ fn card(ui: &mut egui::Ui, task: Task, selected: &mut Option<Task>) {
                 );
             });
             ui.add_space(2.0);
-            ui.label(
-                RichText::new(task.description())
-                    .size(13.5)
-                    .color(MUTED),
-            );
+            ui.label(RichText::new(task.description()).size(13.5).color(MUTED));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 if ui
@@ -894,10 +890,7 @@ fn range_field(ui: &mut egui::Ui, state: &mut TaskState) {
                     );
                 }
                 Err(problem) => {
-                    ui.colored_label(
-                        ERROR,
-                        RichText::new(problem.to_string()).size(12.0),
-                    );
+                    ui.colored_label(ERROR, RichText::new(problem.to_string()).size(12.0));
                 }
             };
         }
@@ -959,7 +952,10 @@ fn render_task(
                                     action = Some(Action::MoveUp(index));
                                 }
                                 if ui
-                                    .add_enabled(index + 1 < state.inputs.len(), egui::Button::new("Down"))
+                                    .add_enabled(
+                                        index + 1 < state.inputs.len(),
+                                        egui::Button::new("Down"),
+                                    )
                                     .clicked()
                                 {
                                     action = Some(Action::MoveDown(index));
@@ -969,10 +965,14 @@ fn render_task(
                                 }
                                 ui.add_space(4.0);
                                 ui.label(
-                                    RichText::new(format!("{:>2}. {}", index + 1, display_path(path, 74)))
-                                        .family(mono())
-                                        .size(12.0)
-                                        .color(TEXT),
+                                    RichText::new(format!(
+                                        "{:>2}. {}",
+                                        index + 1,
+                                        display_path(path, 74)
+                                    ))
+                                    .family(mono())
+                                    .size(12.0)
+                                    .color(TEXT),
                                 );
                             });
                         }
@@ -1029,7 +1029,10 @@ fn render_task(
             );
             ui.add_space(5.0);
 
-            if matches!(task, Task::Split | Task::Extract | Task::Rotate | Task::Compress) {
+            if matches!(
+                task,
+                Task::Split | Task::Extract | Task::Rotate | Task::Compress
+            ) {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Password").size(13.0).color(MUTED));
                     ui.add_sized(
@@ -1055,8 +1058,11 @@ fn render_task(
                         for angle in [0_i64, 90, 180, 270] {
                             let selected = state.angle == angle;
                             let button = egui::Button::new(
-                                RichText::new(format!("{angle}°"))
-                                    .color(if selected { CYAN } else { TEXT }),
+                                RichText::new(format!("{angle}°")).color(if selected {
+                                    CYAN
+                                } else {
+                                    TEXT
+                                }),
                             );
                             if ui.add(button).clicked() {
                                 state.angle = angle;
@@ -1112,9 +1118,11 @@ fn render_task(
                 }
                 Task::Compress => {
                     ui.label(
-                        RichText::new("Lossless stream recompression; no pages or quality are removed.")
-                            .size(12.5)
-                            .color(MUTED),
+                        RichText::new(
+                            "Lossless stream recompression; no pages or quality are removed.",
+                        )
+                        .size(12.5)
+                        .color(MUTED),
                     );
                 }
                 Task::Merge => {
@@ -1151,7 +1159,10 @@ fn render_task(
     ui.add_space(8.0);
     ui.horizontal(|ui| {
         let enabled = !busy && can_run(task, state);
-        if ui.add_enabled(enabled, egui::Button::new(task.action())).clicked() {
+        if ui
+            .add_enabled(enabled, egui::Button::new(task.action()))
+            .clicked()
+        {
             action = Some(Action::Run);
         }
         if busy {
@@ -1179,7 +1190,10 @@ fn render_task(
         ui.add_space(8.0);
         Frame::new()
             .fill(WELL)
-            .stroke(Stroke::new(1.0, Color32::from_rgba_unmultiplied(0xFF, 0x7A, 0x96, 90)))
+            .stroke(Stroke::new(
+                1.0,
+                Color32::from_rgba_unmultiplied(0xFF, 0x7A, 0x96, 90),
+            ))
             .corner_radius(CornerRadius::same(4))
             .inner_margin(Margin::symmetric(12, 9))
             .show(ui, |ui| {
@@ -1292,7 +1306,10 @@ fn display_path(path: &Path, max_chars: usize) -> String {
     if text.chars().count() <= max_chars {
         return text.into_owned();
     }
-    let tail: String = text.chars().skip(text.chars().count() - max_chars + 3).collect();
+    let tail: String = text
+        .chars()
+        .skip(text.chars().count() - max_chars + 3)
+        .collect();
     format!("…{tail}")
 }
 
